@@ -102,7 +102,7 @@ async function complete(row) {
 }
 
 function viewDevice(deviceId) {
-  router.push('/devices')
+  router.push({ path: '/devices', query: { deviceId } })
 }
 
 watch(() => form.value.community_id, async (v) => {

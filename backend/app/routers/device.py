@@ -71,6 +71,7 @@ def get_device(did: int, db: Session = Depends(get_db)):
 
 @router.get("/{did}/detail")
 def get_device_detail(did: int, db: Session = Depends(get_db)):
+    from app.schemas.schemas import RepairOrderOut
     device = db.query(Device).filter(Device.id == did).first()
     if not device:
         raise HTTPException(status_code=404, detail="设备不存在")
@@ -83,17 +84,7 @@ def get_device_detail(did: int, db: Session = Depends(get_db)):
     return {
         "device": DeviceOut.model_validate(device).model_dump(),
         "maintenance_records": [MaintenanceRecordOut.model_validate(r).model_dump() for r in maintenance_records],
-        "repair_orders": [
-            {
-                "id": ro.id,
-                "order_no": ro.order_no,
-                "category": ro.category,
-                "description": ro.description,
-                "status": ro.status,
-                "created_at": ro.created_at.isoformat() if ro.created_at else None,
-            }
-            for ro in repair_orders
-        ]
+        "repair_orders": [RepairOrderOut.model_validate(ro).model_dump() for ro in repair_orders]
     }
 
 @router.post("", response_model=DeviceOut)

@@ -289,10 +289,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../api/request.js'
+
+const route = useRoute()
 
 const loading = ref(false)
 const devices = ref([])
@@ -479,7 +482,15 @@ watch(() => form.value.community_id, async (v) => {
 
 onMounted(async () => {
   communities.value = await request.get('/communities')
-  load()
+  await load()
+  const deviceId = route.query.deviceId
+  if (deviceId) {
+    await nextTick()
+    const device = devices.value.find(d => d.id === parseInt(deviceId))
+    if (device) {
+      viewDetail(device)
+    }
+  }
 })
 </script>
 
