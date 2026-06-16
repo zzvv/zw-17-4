@@ -87,7 +87,8 @@ CREATE TABLE IF NOT EXISTS repair_orders (
     id INT AUTO_INCREMENT PRIMARY KEY,
     order_no VARCHAR(50) NOT NULL UNIQUE,
     community_id INT NOT NULL,
-    house_id INT NOT NULL,
+    house_id INT,
+    device_id INT,
     reporter_name VARCHAR(50),
     reporter_phone VARCHAR(20),
     category VARCHAR(50),
@@ -103,6 +104,7 @@ CREATE TABLE IF NOT EXISTS repair_orders (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (community_id) REFERENCES communities(id),
     FOREIGN KEY (house_id) REFERENCES houses(id),
+    FOREIGN KEY (device_id) REFERENCES devices(id),
     FOREIGN KEY (assignee_id) REFERENCES users(id)
 );
 
@@ -190,3 +192,62 @@ INSERT INTO visitors (community_id, house_id, visitor_name, visitor_phone, visit
 (1, 1, '张小明', '13800139001', '2024-06-08 14:00:00', '探亲', 'approved'),
 (1, 2, '李小红', '13800139002', '2024-06-08 16:00:00', '送货', 'pending'),
 (2, 6, '王师傅', '13800139003', '2024-06-08 10:00:00', '维修', 'checked_in');
+
+CREATE TABLE IF NOT EXISTS devices (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    device_no VARCHAR(50) NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    category ENUM('elevator','fire','access','monitoring','power','water','other') NOT NULL,
+    community_id INT NOT NULL,
+    building_id INT,
+    location VARCHAR(200),
+    brand VARCHAR(100),
+    model VARCHAR(100),
+    serial_no VARCHAR(100),
+    install_date DATETIME,
+    maintenance_cycle_days INT DEFAULT 30,
+    last_maintenance_date DATETIME,
+    next_maintenance_date DATETIME,
+    status ENUM('normal','warning','fault','maintenance','scrapped') DEFAULT 'normal',
+    contact_person VARCHAR(50),
+    contact_phone VARCHAR(20),
+    remark TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (community_id) REFERENCES communities(id),
+    FOREIGN KEY (building_id) REFERENCES buildings(id)
+);
+
+CREATE TABLE IF NOT EXISTS maintenance_records (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    device_id INT NOT NULL,
+    record_no VARCHAR(50) NOT NULL UNIQUE,
+    maintenance_type ENUM('routine','repair','inspection','overhaul') DEFAULT 'routine',
+    maintenance_date DATETIME NOT NULL,
+    operator VARCHAR(50),
+    operator_phone VARCHAR(20),
+    content TEXT NOT NULL,
+    result VARCHAR(200),
+    cost DECIMAL(10,2) DEFAULT 0,
+    repair_order_id INT,
+    remark TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (device_id) REFERENCES devices(id),
+    FOREIGN KEY (repair_order_id) REFERENCES repair_orders(id)
+);
+
+INSERT INTO devices (device_no, name, category, community_id, building_id, location, brand, model, serial_no, install_date, maintenance_cycle_days, last_maintenance_date, next_maintenance_date, status, contact_person, contact_phone) VALUES
+('SB202406010001', '1号楼A座电梯', 'elevator', 1, 1, '1号楼大堂', '三菱', 'LEHY-III', 'DT20230001', '2023-06-01 00:00:00', 15, '2024-06-01 09:00:00', '2024-06-16 09:00:00', 'normal', '陈师傅', '13700000001'),
+('SB202406010002', '1号楼B座电梯', 'elevator', 1, 1, '1号楼侧厅', '三菱', 'LEHY-III', 'DT20230002', '2023-06-01 00:00:00', 15, '2024-05-20 09:00:00', '2024-06-04 09:00:00', 'warning', '陈师傅', '13700000001'),
+('SB202406010003', '1号楼消防系统', 'fire', 1, 1, '1号楼地下车库', '海湾', 'JB-QB-GST200', 'XF20230001', '2023-03-15 00:00:00', 30, '2024-05-15 10:00:00', '2024-06-14 10:00:00', 'normal', '李工', '13700000002'),
+('SB202406010004', '小区大门门禁', 'access', 1, NULL, '小区正门', '海康威视', 'DS-K1T671M', 'MJ20230001', '2023-04-10 00:00:00', 60, '2024-04-10 14:00:00', '2024-06-09 14:00:00', 'normal', '王工', '13700000003'),
+('SB202406010005', '监控中心主机', 'monitoring', 1, NULL, '物业监控室', '华为', 'NVR800-A02', 'JK20230001', '2023-05-20 00:00:00', 90, '2024-05-20 15:00:00', '2024-08-18 15:00:00', 'normal', '赵工', '13700000004'),
+('SB202406010006', 'A栋电梯', 'elevator', 2, 4, 'A栋大堂', '日立', 'HGP-825', 'DT20220001', '2022-08-01 00:00:00', 15, '2024-06-02 09:00:00', '2024-06-17 09:00:00', 'fault', '刘师傅', '13700000005'),
+('SB202406010007', 'B栋消防系统', 'fire', 2, 5, 'B栋地下车库', '海湾', 'JB-QB-GST5000', 'XF20220001', '2022-10-15 00:00:00', 30, '2024-05-25 10:00:00', '2024-06-24 10:00:00', 'normal', '李工', '13700000002');
+
+INSERT INTO maintenance_records (device_id, record_no, maintenance_type, maintenance_date, operator, operator_phone, content, result, cost, remark) VALUES
+(1, 'WB202406010001', 'routine', '2024-06-01 09:00:00', '陈师傅', '13700000001', '例行保养：检查钢丝绳、润滑油、安全钳、限速器等', '一切正常', 200.00, '运行平稳'),
+(1, 'WB202405150001', 'routine', '2024-05-15 09:00:00', '陈师傅', '13700000001', '半月例行保养', '正常', 200.00, ''),
+(2, 'WB202405200001', 'routine', '2024-05-20 09:00:00', '陈师傅', '13700000001', '例行保养，发现门机有异响', '建议更换门机皮带', 200.00, '需跟进'),
+(3, 'WB202405150001', 'inspection', '2024-05-15 10:00:00', '李工', '13700000002', '月度消防检查：测试烟感、喷淋、消火栓、报警系统', '全部合格', 0.00, '通过年度检测'),
+(4, 'WB202404100001', 'routine', '2024-04-10 14:00:00', '王工', '13700000003', '门禁系统维护：清洁读卡器、检查电磁锁、更新权限', '正常', 150.00, ''),
+(6, 'WB202406020001', 'routine', '2024-06-02 09:00:00', '刘师傅', '13700000005', '例行保养，发现变频器异常', '需进一步检修', 200.00, '已报修');

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 from sqlalchemy import func
 from app.core.database import get_db
-from app.models.models import Community, House, Bill, RepairOrder, Visitor, Announcement
+from app.models.models import Community, House, Bill, RepairOrder, Visitor, Announcement, Device
 from app.routers.auth import get_current_user
 
 router = APIRouter()
@@ -18,6 +18,14 @@ def dashboard(db: Session = Depends(get_db), current_user=Depends(get_current_us
     pending_repairs = db.query(RepairOrder).filter(RepairOrder.status.in_(["pending", "assigned", "processing"])).count()
     today = datetime.now().replace(hour=0, minute=0, second=0)
     today_visitors = db.query(Visitor).filter(Visitor.visit_date >= today).count()
+
+    total_devices = db.query(Device).count()
+    threshold_7 = datetime.now() + timedelta(days=7)
+    expiring_maintenance = db.query(Device).filter(
+        Device.next_maintenance_date <= threshold_7,
+        Device.status != "scrapped"
+    ).count()
+    fault_devices = db.query(Device).filter(Device.status == "fault").count()
 
     # Monthly revenue (last 6 months)
     monthly_revenue = []
@@ -41,6 +49,11 @@ def dashboard(db: Session = Depends(get_db), current_user=Depends(get_current_us
         (Announcement.expire_at == None) | (Announcement.expire_at >= datetime.now())
     ).order_by(Announcement.is_top.desc(), Announcement.created_at.desc()).limit(5).all()
 
+    expiring_devices = db.query(Device).filter(
+        Device.next_maintenance_date <= threshold_7,
+        Device.status != "scrapped"
+    ).order_by(Device.next_maintenance_date.asc()).limit(10).all()
+
     return {
         "stats": {
             "total_communities": total_communities,
@@ -50,9 +63,13 @@ def dashboard(db: Session = Depends(get_db), current_user=Depends(get_current_us
             "total_unpaid_amount": float(total_unpaid or 0),
             "pending_repairs": pending_repairs,
             "today_visitors": today_visitors,
+            "total_devices": total_devices,
+            "expiring_maintenance": expiring_maintenance,
+            "fault_devices": fault_devices,
         },
         "monthly_revenue": monthly_revenue,
         "bill_stats": bill_stats,
         "recent_repairs": recent_repairs,
         "announcements": announcements,
+        "expiring_devices": expiring_devices,
     }

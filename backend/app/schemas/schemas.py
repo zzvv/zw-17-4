@@ -155,11 +155,109 @@ class PaymentCreate(BaseModel):
     payment_method: str = "cash"
     remark: Optional[str] = None
 
+class DeviceOut(BaseModel):
+    id: int
+    device_no: str
+    name: str
+    category: str
+    community_id: int
+    building_id: Optional[int] = None
+    location: Optional[str] = None
+    brand: Optional[str] = None
+    model: Optional[str] = None
+    serial_no: Optional[str] = None
+    install_date: Optional[datetime] = None
+    maintenance_cycle_days: int
+    last_maintenance_date: Optional[datetime] = None
+    next_maintenance_date: Optional[datetime] = None
+    status: str
+    contact_person: Optional[str] = None
+    contact_phone: Optional[str] = None
+    remark: Optional[str] = None
+    created_at: datetime
+    community: Optional[CommunityOut] = None
+    building: Optional[BuildingOut] = None
+
+    class Config:
+        from_attributes = True
+
+class DeviceCreate(BaseModel):
+    name: str
+    category: str
+    community_id: int
+    building_id: Optional[int] = None
+    location: Optional[str] = None
+    brand: Optional[str] = None
+    model: Optional[str] = None
+    serial_no: Optional[str] = None
+    install_date: Optional[datetime] = None
+    maintenance_cycle_days: int = 30
+    last_maintenance_date: Optional[datetime] = None
+    next_maintenance_date: Optional[datetime] = None
+    status: str = "normal"
+    contact_person: Optional[str] = None
+    contact_phone: Optional[str] = None
+    remark: Optional[str] = None
+
+class DeviceUpdate(BaseModel):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    community_id: Optional[int] = None
+    building_id: Optional[int] = None
+    location: Optional[str] = None
+    brand: Optional[str] = None
+    model: Optional[str] = None
+    serial_no: Optional[str] = None
+    install_date: Optional[datetime] = None
+    maintenance_cycle_days: Optional[int] = None
+    last_maintenance_date: Optional[datetime] = None
+    next_maintenance_date: Optional[datetime] = None
+    status: Optional[str] = None
+    contact_person: Optional[str] = None
+    contact_phone: Optional[str] = None
+    remark: Optional[str] = None
+
+class MaintenanceRecordOut(BaseModel):
+    id: int
+    device_id: int
+    record_no: str
+    maintenance_type: str
+    maintenance_date: datetime
+    operator: Optional[str] = None
+    operator_phone: Optional[str] = None
+    content: str
+    result: Optional[str] = None
+    cost: Decimal
+    repair_order_id: Optional[int] = None
+    remark: Optional[str] = None
+    created_at: datetime
+    device: Optional[DeviceOut] = None
+
+    class Config:
+        from_attributes = True
+
+class MaintenanceRecordCreate(BaseModel):
+    device_id: int
+    maintenance_type: str = "routine"
+    maintenance_date: datetime
+    operator: Optional[str] = None
+    operator_phone: Optional[str] = None
+    content: str
+    result: Optional[str] = None
+    cost: Decimal = Decimal("0")
+    repair_order_id: Optional[int] = None
+    remark: Optional[str] = None
+
+class DeviceWithDetail(DeviceOut):
+    maintenance_records: List[MaintenanceRecordOut] = []
+    repair_orders: List["RepairOrderOut"] = []
+
 class RepairOrderOut(BaseModel):
     id: int
     order_no: str
     community_id: int
-    house_id: int
+    house_id: Optional[int] = None
+    device_id: Optional[int] = None
     reporter_name: Optional[str] = None
     reporter_phone: Optional[str] = None
     category: Optional[str] = None
@@ -175,6 +273,7 @@ class RepairOrderOut(BaseModel):
     created_at: datetime
     community: Optional[CommunityOut] = None
     house: Optional[HouseOut] = None
+    device: Optional[DeviceOut] = None
     assignee: Optional[UserOut] = None
 
     class Config:
@@ -182,7 +281,8 @@ class RepairOrderOut(BaseModel):
 
 class RepairOrderCreate(BaseModel):
     community_id: int
-    house_id: int
+    house_id: Optional[int] = None
+    device_id: Optional[int] = None
     reporter_name: Optional[str] = None
     reporter_phone: Optional[str] = None
     category: Optional[str] = None
@@ -257,6 +357,9 @@ class DashboardStats(BaseModel):
     total_unpaid_amount: Decimal
     pending_repairs: int
     today_visitors: int
+    total_devices: int
+    expiring_maintenance: int
+    fault_devices: int
 
 class MonthlyRevenue(BaseModel):
     month: str
@@ -273,3 +376,4 @@ class DashboardOut(BaseModel):
     bill_stats: List[BillStats]
     recent_repairs: List[RepairOrderOut]
     announcements: List[AnnouncementOut]
+    expiring_devices: List[DeviceOut]

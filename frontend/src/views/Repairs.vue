@@ -8,24 +8,32 @@
     </el-row>
     <el-table :data="repairs" border v-loading="loading">
       <el-table-column prop="order_no" label="工单号" width="150" />
-      <el-table-column prop="house.owner_name" label="业主" />
+      <el-table-column prop="house.owner_name" label="业主" width="100" />
+      <el-table-column label="关联设备" width="140">
+        <template #default="{ row }">
+          <el-tag v-if="row.device" type="primary" size="small">{{ row.device.name }}</el-tag>
+          <span v-else style="color: #999">-</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="category" label="类型" width="100" />
       <el-table-column prop="description" label="描述" show-overflow-tooltip />
       <el-table-column prop="status" label="状态" width="100">
         <template #default="{ row }"><el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag></template>
       </el-table-column>
-      <el-table-column label="操作" width="200">
+      <el-table-column label="操作" width="240">
         <template #default="{ row }">
           <el-button v-if="row.status === 'pending'" type="primary" size="small" @click="assign(row)">派单</el-button>
           <el-button v-if="row.status === 'assigned'" type="warning" size="small" @click="start(row)">开始</el-button>
           <el-button v-if="row.status === 'processing'" type="success" size="small" @click="complete(row)">完成</el-button>
+          <el-button v-if="row.device_id" type="info" size="small" link @click="viewDevice(row.device_id)">查看设备</el-button>
         </template>
       </el-table-column>
     </el-table>
     <el-dialog v-model="dialogVisible" title="报修登记" width="500px">
       <el-form :model="form" label-width="80px">
         <el-form-item label="小区"><el-select v-model="form.community_id" style="width: 100%"><el-option v-for="c in communities" :key="c.id" :label="c.name" :value="c.id" /></el-select></el-form-item>
-        <el-form-item label="房屋"><el-select v-model="form.house_id" style="width: 100%"><el-option v-for="h in houseList" :key="h.id" :label="h.room_no + ' - ' + h.owner_name" :value="h.id" /></el-select></el-form-item>
+        <el-form-item label="房屋"><el-select v-model="form.house_id" clearable style="width: 100%"><el-option v-for="h in houseList" :key="h.id" :label="h.room_no + ' - ' + h.owner_name" :value="h.id" /></el-select></el-form-item>
+        <el-form-item label="关联设备"><el-select v-model="form.device_id" clearable style="width: 100%"><el-option v-for="d in deviceList" :key="d.id" :label="d.name + ' (' + deviceCategoryLabel(d.category) + ')'" :value="d.id" /></el-select></el-form-item>
         <el-form-item label="类型"><el-input v-model="form.category" /></el-form-item>
         <el-form-item label="描述"><el-input v-model="form.description" type="textarea" /></el-form-item>
         <el-form-item label="联系人"><el-input v-model="form.reporter_name" /></el-form-item>
@@ -38,21 +46,25 @@
 
 <script setup>
 import { ref, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '../api/request.js'
 
+const router = useRouter()
 const loading = ref(false)
 const repairs = ref([])
 const communities = ref([])
 const houseList = ref([])
+const deviceList = ref([])
 const users = ref([])
 const filter = ref({ status: '' })
 const dialogVisible = ref(false)
-const form = ref({ community_id: '', house_id: '', category: '', description: '', reporter_name: '', reporter_phone: '' })
+const form = ref({ community_id: '', house_id: null, device_id: null, category: '', description: '', reporter_name: '', reporter_phone: '' })
 
 function statusLabel(s) { return { pending: '待处理', assigned: '已派单', processing: '处理中', completed: '已完成', closed: '已关闭' }[s] || s }
 function statusType(s) { return { pending: 'danger', assigned: 'warning', processing: 'primary', completed: 'success', closed: 'info' }[s] || '' }
+function deviceCategoryLabel(c) { return { elevator: '电梯', fire: '消防', access: '门禁', monitoring: '监控', power: '供电', water: '供水', other: '其他' }[c] || c }
 
 async function load() {
   loading.value = true
@@ -89,8 +101,15 @@ async function complete(row) {
   load()
 }
 
+function viewDevice(deviceId) {
+  router.push('/devices')
+}
+
 watch(() => form.value.community_id, async (v) => {
-  if (v) houseList.value = await request.get(`/communities/${v}/houses`)
+  if (v) {
+    houseList.value = await request.get(`/communities/${v}/houses`)
+    deviceList.value = await request.get('/devices', { params: { community_id: v } })
+  }
 })
 
 onMounted(async () => {
