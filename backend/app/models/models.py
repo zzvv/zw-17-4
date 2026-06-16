@@ -134,6 +134,32 @@ class Bill(Base):
     fee_item = relationship("FeeItem")
     community = relationship("Community")
 
+class Device(Base):
+    __tablename__ = "devices"
+    id = Column(Integer, primary_key=True, index=True)
+    device_no = Column(String(50), unique=True, nullable=False)
+    name = Column(String(100), nullable=False)
+    category = Column(Enum(DeviceCategory), nullable=False)
+    community_id = Column(Integer, ForeignKey("communities.id"), nullable=False)
+    building_id = Column(Integer, ForeignKey("buildings.id"))
+    location = Column(String(200))
+    brand = Column(String(100))
+    model = Column(String(100))
+    serial_no = Column(String(100))
+    install_date = Column(DateTime)
+    maintenance_cycle_days = Column(Integer, default=30)
+    last_maintenance_date = Column(DateTime)
+    next_maintenance_date = Column(DateTime)
+    status = Column(Enum(DeviceStatus), default=DeviceStatus.NORMAL)
+    contact_person = Column(String(50))
+    contact_phone = Column(String(20))
+    remark = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+    community = relationship("Community")
+    building = relationship("Building")
+    maintenance_records = relationship("MaintenanceRecord", back_populates="device", cascade="all, delete-orphan")
+    repair_orders = relationship("RepairOrder", back_populates="device")
+
 class RepairOrder(Base):
     __tablename__ = "repair_orders"
     id = Column(Integer, primary_key=True, index=True)
@@ -158,6 +184,24 @@ class RepairOrder(Base):
     house = relationship("House")
     device = relationship("Device", back_populates="repair_orders")
     assignee = relationship("User")
+
+class MaintenanceRecord(Base):
+    __tablename__ = "maintenance_records"
+    id = Column(Integer, primary_key=True, index=True)
+    device_id = Column(Integer, ForeignKey("devices.id"), nullable=False)
+    record_no = Column(String(50), unique=True, nullable=False)
+    maintenance_type = Column(Enum(MaintenanceType), default=MaintenanceType.ROUTINE)
+    maintenance_date = Column(DateTime, nullable=False)
+    operator = Column(String(50))
+    operator_phone = Column(String(20))
+    content = Column(Text, nullable=False)
+    result = Column(String(200))
+    cost = Column(DECIMAL(10, 2), default=0)
+    repair_order_id = Column(Integer, ForeignKey("repair_orders.id"))
+    remark = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+    device = relationship("Device", back_populates="maintenance_records")
+    repair_order = relationship("RepairOrder")
 
 class Announcement(Base):
     __tablename__ = "announcements"
@@ -188,47 +232,3 @@ class Visitor(Base):
     created_at = Column(DateTime, server_default=func.now())
     community = relationship("Community")
     house = relationship("House")
-
-class Device(Base):
-    __tablename__ = "devices"
-    id = Column(Integer, primary_key=True, index=True)
-    device_no = Column(String(50), unique=True, nullable=False)
-    name = Column(String(100), nullable=False)
-    category = Column(Enum(DeviceCategory), nullable=False)
-    community_id = Column(Integer, ForeignKey("communities.id"), nullable=False)
-    building_id = Column(Integer, ForeignKey("buildings.id"))
-    location = Column(String(200))
-    brand = Column(String(100))
-    model = Column(String(100))
-    serial_no = Column(String(100))
-    install_date = Column(DateTime)
-    maintenance_cycle_days = Column(Integer, default=30)
-    last_maintenance_date = Column(DateTime)
-    next_maintenance_date = Column(DateTime)
-    status = Column(Enum(DeviceStatus), default=DeviceStatus.NORMAL)
-    contact_person = Column(String(50))
-    contact_phone = Column(String(20))
-    remark = Column(Text)
-    created_at = Column(DateTime, server_default=func.now())
-    community = relationship("Community")
-    building = relationship("Building")
-    maintenance_records = relationship("MaintenanceRecord", back_populates="device", cascade="all, delete-orphan")
-    repair_orders = relationship("RepairOrder", back_populates="device")
-
-class MaintenanceRecord(Base):
-    __tablename__ = "maintenance_records"
-    id = Column(Integer, primary_key=True, index=True)
-    device_id = Column(Integer, ForeignKey("devices.id"), nullable=False)
-    record_no = Column(String(50), unique=True, nullable=False)
-    maintenance_type = Column(Enum(MaintenanceType), default=MaintenanceType.ROUTINE)
-    maintenance_date = Column(DateTime, nullable=False)
-    operator = Column(String(50))
-    operator_phone = Column(String(20))
-    content = Column(Text, nullable=False)
-    result = Column(String(200))
-    cost = Column(DECIMAL(10, 2), default=0)
-    repair_order_id = Column(Integer, ForeignKey("repair_orders.id"))
-    remark = Column(Text)
-    created_at = Column(DateTime, server_default=func.now())
-    device = relationship("Device", back_populates="maintenance_records")
-    repair_order = relationship("RepairOrder")

@@ -22,13 +22,6 @@ class UserOut(BaseModel):
     class Config:
         from_attributes = True
 
-class UserCreate(BaseModel):
-    username: str
-    password: str
-    real_name: Optional[str] = None
-    phone: Optional[str] = None
-    role: str = "staff"
-
 class CommunityOut(BaseModel):
     id: int
     name: str
@@ -248,10 +241,6 @@ class MaintenanceRecordCreate(BaseModel):
     repair_order_id: Optional[int] = None
     remark: Optional[str] = None
 
-class DeviceWithDetail(DeviceOut):
-    maintenance_records: List[MaintenanceRecordOut] = []
-    repair_orders: List["RepairOrderOut"] = []
-
 class RepairOrderOut(BaseModel):
     id: int
     order_no: str
@@ -297,6 +286,10 @@ class RepairComplete(BaseModel):
     actual_cost: Decimal = Decimal("0")
     rating: Optional[int] = None
     feedback: Optional[str] = None
+
+class DeviceWithDetail(DeviceOut):
+    maintenance_records: List[MaintenanceRecordOut] = []
+    repair_orders: List[RepairOrderOut] = []
 
 class AnnouncementOut(BaseModel):
     id: int

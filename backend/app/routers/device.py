@@ -1,19 +1,20 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime, timedelta
 from app.core.database import get_db
-from app.models.models import Device, MaintenanceRecord, Community, Building
+from app.models.models import Device, MaintenanceRecord, RepairOrder
 from app.schemas.schemas import DeviceOut, DeviceCreate, DeviceUpdate, MaintenanceRecordOut, MaintenanceRecordCreate
 from app.routers.auth import get_current_user
 
 router = APIRouter()
 
 def generate_device_no():
-    return f"SB{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    return f"SB{datetime.now().strftime('%Y%m%d%H%M%S')}{uuid.uuid4().hex[:4]}"
 
 def generate_record_no():
-    return f"WB{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    return f"WB{datetime.now().strftime('%Y%m%d%H%M%S')}{uuid.uuid4().hex[:4]}"
 
 def calc_next_maintenance(last_date: Optional[datetime], cycle_days: int):
     if last_date:
@@ -40,6 +41,27 @@ def list_devices(
         q = q.filter(Device.next_maintenance_date <= threshold)
     return q.all()
 
+@router.get("/stats/summary")
+def device_stats(db: Session = Depends(get_db)):
+    total = db.query(Device).count()
+    categories = {}
+    for cat in ["elevator", "fire", "access", "monitoring", "power", "water", "other"]:
+        categories[cat] = db.query(Device).filter(Device.category == cat).count()
+    statuses = {}
+    for st in ["normal", "warning", "fault", "maintenance", "scrapped"]:
+        statuses[st] = db.query(Device).filter(Device.status == st).count()
+    threshold = datetime.now() + timedelta(days=30)
+    expiring = db.query(Device).filter(
+        Device.next_maintenance_date <= threshold,
+        Device.status != "scrapped"
+    ).count()
+    return {
+        "total": total,
+        "by_category": categories,
+        "by_status": statuses,
+        "expiring_in_30_days": expiring
+    }
+
 @router.get("/{did}", response_model=DeviceOut)
 def get_device(did: int, db: Session = Depends(get_db)):
     device = db.query(Device).filter(Device.id == did).first()
@@ -55,10 +77,23 @@ def get_device_detail(did: int, db: Session = Depends(get_db)):
     maintenance_records = db.query(MaintenanceRecord).filter(
         MaintenanceRecord.device_id == did
     ).order_by(MaintenanceRecord.maintenance_date.desc()).all()
+    repair_orders = db.query(RepairOrder).filter(
+        RepairOrder.device_id == did
+    ).order_by(RepairOrder.created_at.desc()).all()
     return {
-        "device": device,
-        "maintenance_records": maintenance_records,
-        "repair_orders": device.repair_orders
+        "device": DeviceOut.model_validate(device).model_dump(),
+        "maintenance_records": [MaintenanceRecordOut.model_validate(r).model_dump() for r in maintenance_records],
+        "repair_orders": [
+            {
+                "id": ro.id,
+                "order_no": ro.order_no,
+                "category": ro.category,
+                "description": ro.description,
+                "status": ro.status,
+                "created_at": ro.created_at.isoformat() if ro.created_at else None,
+            }
+            for ro in repair_orders
+        ]
     }
 
 @router.post("", response_model=DeviceOut)
@@ -98,6 +133,8 @@ def delete_device(did: int, db: Session = Depends(get_db), _=Depends(get_current
     device = db.query(Device).filter(Device.id == did).first()
     if not device:
         raise HTTPException(status_code=404, detail="设备不存在")
+    if device.repair_orders:
+        raise HTTPException(status_code=400, detail="该设备存在关联工单，无法删除")
     db.delete(device)
     db.commit()
     return {"message": "删除成功"}
@@ -133,27 +170,18 @@ def create_maintenance(
     )
     if data.maintenance_type in ["repair", "overhaul"]:
         device.status = "normal"
+    elif data.maintenance_type == "inspection":
+        if device.status == "maintenance":
+            device.status = "normal"
     db.commit()
     db.refresh(record)
     return record
 
-@router.get("/stats/summary")
-def device_stats(db: Session = Depends(get_db)):
-    total = db.query(Device).count()
-    categories = {}
-    for cat in ["elevator", "fire", "access", "monitoring", "power", "water", "other"]:
-        categories[cat] = db.query(Device).filter(Device.category == cat).count()
-    statuses = {}
-    for st in ["normal", "warning", "fault", "maintenance", "scrapped"]:
-        statuses[st] = db.query(Device).filter(Device.status == st).count()
-    threshold = datetime.now() + timedelta(days=30)
-    expiring = db.query(Device).filter(
-        Device.next_maintenance_date <= threshold,
-        Device.status != "scrapped"
-    ).count()
-    return {
-        "total": total,
-        "by_category": categories,
-        "by_status": statuses,
-        "expiring_in_30_days": expiring
-    }
+@router.post("/{did}/to-repair")
+def device_to_repair(did: int, db: Session = Depends(get_db), _=Depends(get_current_user)):
+    device = db.query(Device).filter(Device.id == did).first()
+    if not device:
+        raise HTTPException(status_code=404, detail="设备不存在")
+    device.status = "fault"
+    db.commit()
+    return {"message": "设备状态已更新为故障", "device_id": did}
